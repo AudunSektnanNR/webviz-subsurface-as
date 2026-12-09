@@ -46,6 +46,7 @@ from webviz_subsurface.plugins._co2_migration._utilities.initialization import (
     init_containment_data_providers,
     init_dates_per_ensemble,
     init_dictionary_of_content,
+    init_lgr_surface_providers,
     init_map_attribute_names,
     init_menu_options,
     init_polygon_provider_handlers,
@@ -210,6 +211,10 @@ class CO2Migration(WebvizPluginABC):
             self._threshold_ids = list(self._map_thresholds.standard_thresholds.keys())
             # Surfaces
             self._ensemble_surface_providers = init_surface_providers(
+                webviz_settings, ensembles
+            )
+            # Maps of local grid refinements (LGRs), drawn on top of the main map
+            self._lgr_surface_providers = init_lgr_surface_providers(
                 webviz_settings, ensembles
             )
             # Polygons
