@@ -167,6 +167,14 @@ class CO2Migration(WebvizPluginABC):
       containment_name: containment
     ```
     All four settings are optional, and if not specified, the default values are used.
+
+    Maps of local grid refinements (LGRs) are shown when ccs-scripts made them
+    (`lgr_settings` in the config of `grid3d_aggregate_map`). They are found, with no
+    configuration, in `share/results/maps/lgr/<LGR name>`. Each LGR map matching the
+    shown formation, property, date and realization(s) is drawn on top of the main map,
+    with the same color scale. ccs-scripts only makes LGR maps for the whole grid
+    (`all`), not per zone. "LGR maps" under "Display" in the map settings shows or hides
+    all LGR maps at once; it is hidden when there are no LGR maps.
     """
 
     class Ids(StrEnum):
