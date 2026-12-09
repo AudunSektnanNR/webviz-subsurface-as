@@ -68,6 +68,7 @@ class ViewSettings(SettingsGroupABC):
         MASS_UNIT = "mass-unit"
         CONTOURS_SWITCH = "contours-switch"
         CONTOURS_QUANTITY = "contours-quantity"
+        LGR_SWITCH = "lgr-switch"
         PLUME = "plume"
         PLUME_THRESHOLD = "plume-threshold"
         PLUME_SMOOTHING = "plume-smoothing"
@@ -115,6 +116,7 @@ class ViewSettings(SettingsGroupABC):
         well_names_dict: Dict[str, List[str]],
         menu_options: Dict[str, Dict[GraphSource, MenuOptions]],
         content: Dict[str, bool],
+        has_lgr_maps: bool = False,
     ):
         super().__init__("Settings")
         self._ensemble_paths = ensemble_paths
@@ -128,6 +130,7 @@ class ViewSettings(SettingsGroupABC):
         self._well_names_dict = well_names_dict
         self._menu_options = menu_options
         self._content = content
+        self._has_lgr_maps = has_lgr_maps
 
     def layout(self) -> List[Component]:
         menu_layout: List[Component] = []
@@ -172,6 +175,8 @@ class ViewSettings(SettingsGroupABC):
                 self.register_component_unique_id(self.Ids.PLUME_THRESHOLD),
                 self.register_component_unique_id(self.Ids.PLUME_SMOOTHING),
                 self._map_attribute_names,
+                self.register_component_unique_id(self.Ids.LGR_SWITCH),
+                self._has_lgr_maps,
             )
             tabs.append(
                 wcc.Tab(label="Map settings", value="map", children=[map_settings])
@@ -744,6 +749,8 @@ class MapSelectorLayout(html.Div):
         plume_threshold_id: str,
         plume_smoothing_id: str,
         map_attribute_names: FilteredMapAttribute,
+        lgr_switch_id: str,
+        has_lgr_maps: bool,
     ):
         default_colormap = (
             "turbo (Seq)"
@@ -889,6 +896,21 @@ class MapSelectorLayout(html.Div):
                             title=(
                                 "Contours work best with relatively smooth maps,"
                                 " and Minimum and Maximum set to 'auto'."
+                            ),
+                        ),
+                        html.Div(
+                            [
+                                html.Div("LGR maps", style=LABEL),
+                                dcc.Checklist(
+                                    ["On/Off"],
+                                    ["On/Off"],
+                                    id=lgr_switch_id,
+                                ),
+                            ],
+                            style=ROW if has_lgr_maps else HIDDEN,
+                            title=(
+                                "Maps of the local grid refinements (LGRs), drawn on"
+                                " top of the main map with the same color scale."
                             ),
                         ),
                         html.Div(
