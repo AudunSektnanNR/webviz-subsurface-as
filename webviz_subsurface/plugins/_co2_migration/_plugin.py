@@ -19,6 +19,7 @@ from webviz_subsurface.plugins._co2_migration._utilities.callbacks import (
     derive_surface_address,
     export_figure_data_to_csv,
     extract_legendonly,
+    find_lgr_surface_data,
     find_table_date,
     generate_containment_figure,
     generate_unsmry_figures,
@@ -295,6 +296,7 @@ class CO2Migration(WebvizPluginABC):
                 self._well_pick_names,
                 self._menu_options,
                 self._content,
+                any(len(lgrs) > 0 for lgrs in self._lgr_surface_providers.values()),
             ),
             self.Ids.MAIN_SETTINGS,
         )
@@ -485,6 +487,9 @@ class CO2Migration(WebvizPluginABC):
                     self._settings_component(ViewSettings.Ids.CONTOURS_QUANTITY),
                     "value",
                 ),
+                "lgr_switch": Input(
+                    self._settings_component(ViewSettings.Ids.LGR_SWITCH), "value"
+                ),
                 "plume_threshold": Input(
                     self._settings_component(ViewSettings.Ids.PLUME_THRESHOLD),
                     "value",
@@ -524,6 +529,7 @@ class CO2Migration(WebvizPluginABC):
             cm_max_val: Optional[float],
             contour_switch: List[str],
             contour_quantity: Optional[float],
+            lgr_switch: List[str],
             plume_threshold: Optional[float],
             plume_smoothing: Optional[float],
             mass_unit: str,
@@ -563,6 +569,7 @@ class CO2Migration(WebvizPluginABC):
                 }
             # Surface
             surf_data, summed_mass = None, None
+            lgr_surf_data: Dict[str, SurfaceData] = {}
             if formation is not None and len(realization) > 0:
                 surface_address = derive_surface_address(
                     formation,
@@ -572,6 +579,11 @@ class CO2Migration(WebvizPluginABC):
                     self._map_attribute_names,
                     statistic,
                     plume_data,
+                )
+                transform = SurfaceTransform(
+                    map_attribute=attribute,
+                    mass_unit=mass_unit,
+                    visualization_threshold=visualization_threshold,
                 )
                 surf_data, summed_mass = SurfaceData.from_server(
                     server=self._surface_server,
@@ -583,12 +595,16 @@ class CO2Migration(WebvizPluginABC):
                     ),
                     color_map_name=color_map_name,
                     readable_name_=readable_name(attribute),
-                    transform=SurfaceTransform(
-                        map_attribute=attribute,
-                        mass_unit=mass_unit,
-                        visualization_threshold=visualization_threshold,
-                    ),
+                    transform=transform,
                 )
+                if surf_data is not None and len(lgr_switch) > 0:
+                    lgr_surf_data = find_lgr_surface_data(
+                        self._surface_server,
+                        self._lgr_surface_providers[ensemble],
+                        surface_address,
+                        surf_data,
+                        transform,
+                    )
             current_summed_mass, self._summed_co2 = process_summed_mass(
                 formation,
                 realization,
@@ -624,6 +640,7 @@ class CO2Migration(WebvizPluginABC):
                 selected_wells=selected_wells,
                 show_contours=len(contour_switch) > 0,
                 num_contours=contour_quantity,
+                lgr_surface_data=lgr_surf_data,
             )
             annotations = create_map_annotations(
                 formation=formation,

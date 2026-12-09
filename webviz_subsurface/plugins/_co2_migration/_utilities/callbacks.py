@@ -127,6 +127,43 @@ class SurfaceData:
         )
 
 
+def find_lgr_surface_data(
+    server: SurfaceImageServer,
+    lgr_providers: Dict[str, EnsembleSurfaceProvider],
+    address: Union[SurfaceAddress, TruncatedSurfaceAddress],
+    main_surface: SurfaceData,
+    transform: SurfaceTransform,
+) -> Dict[str, SurfaceData]:
+    """
+    Surface data of the LGR maps matching the address of the main map, with the color
+    scale of the main map. LGRs without such a map are left out.
+    """
+    attribute = (
+        address.basis_attribute
+        if isinstance(address, TruncatedSurfaceAddress)
+        else address.attribute
+    )
+    lgr_surfaces: Dict[str, SurfaceData] = {}
+    for lgr, provider in lgr_providers.items():
+        if address.name not in provider.surface_names_for_attribute(attribute):
+            continue
+        dates = provider.surface_dates_for_attribute(attribute)
+        if address.datestr is not None and address.datestr not in (dates or []):
+            continue
+        surface_data, _ = SurfaceData.from_server(
+            server=server,
+            provider=provider,
+            address=address,
+            color_map_range=main_surface.color_map_range,
+            color_map_name=main_surface.color_map_name,
+            readable_name_=f"{main_surface.readable_name} ({lgr})",
+            transform=transform,
+        )
+        if surface_data is not None:
+            lgr_surfaces[lgr] = surface_data
+    return lgr_surfaces
+
+
 def extract_legendonly(figure: go.Figure) -> List[str]:
     # Finds the names OR legendgroup of the traces in the figure which have their
     # visibility set to "legendonly". In the figure, these traces are toggled OFF in the
@@ -358,6 +395,7 @@ def create_map_layers(
     selected_wells: List[str],
     show_contours: bool,
     num_contours: Optional[float],
+    lgr_surface_data: Optional[Dict[str, SurfaceData]] = None,
 ) -> List[Dict]:
     layers = []
     outline = LayoutLabels.SHOW_POLYGONS_AS_OUTLINES in overlay_dialog_options
@@ -397,6 +435,23 @@ def create_map_layers(
                 **contours,
             }
         )
+        # LGR maps on top of the main map, with its color scale
+        for lgr, lgr_data in (lgr_surface_data or {}).items():
+            lgr_meta = lgr_data.meta_data
+            layers.append(
+                {
+                    "@@type": "ColormapLayer",
+                    "id": f"lgr-colormap-layer-{lgr}",
+                    "name": lgr_data.readable_name,
+                    "image": lgr_data.img_url,
+                    "bounds": lgr_meta.deckgl_bounds,
+                    "rotDeg": lgr_meta.deckgl_rot_deg,
+                    "valueRange": lgr_data.value_range,
+                    "colorMapName": surface_data.color_map_name,
+                    "colorMapRange": surface_data.color_map_range,
+                    **contours,
+                }
+            )
 
     if (
         fault_polygon_url is not None
