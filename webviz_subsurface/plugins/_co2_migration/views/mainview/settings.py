@@ -704,7 +704,6 @@ class VisualizationThresholdsLayout(wcc.Dialog):
                         id=id,
                         type="number",
                         value=standard_thresholds[id],
-                        step="0.0005",
                         debounce=True,
                         style={"width": "25%"},
                     ),
