@@ -1,4 +1,3 @@
-import glob
 import logging
 import os
 import warnings
@@ -33,6 +32,7 @@ from webviz_subsurface.plugins._co2_migration._utilities.generic import (
     MapType,
     MenuOptions,
     PhasesScenario,
+    is_lgr_map_name,
 )
 from webviz_subsurface.plugins._co2_migration._utilities.polygon_handler import (
     PolygonHandler,
@@ -47,8 +47,6 @@ LOGGER_TO_SUPPRESS = logging.getLogger(
 )
 LOGGER_TO_SUPPRESS.setLevel(logging.ERROR)  # We replace the given warning with our own
 WARNING_THRESHOLD_CSV_FILE_SIZE_MB = 100.0
-# ccs-scripts writes the maps of each LGR to this folder, in a subfolder per LGR
-LGR_MAPS_FOLDER = "share/results/maps/lgr"
 
 
 def resolve_mapattribute_name(
@@ -147,34 +145,14 @@ def init_surface_providers(
     }
 
 
-def find_lgr_map_folders(ens_path: str) -> List[str]:
-    """
-    Names of the LGRs with maps in any realization of the ensemble. ccs-scripts
-    writes the maps of an LGR to share/results/maps/lgr/<LGR name>.
-    """
-    pattern = os.path.join(ens_path, LGR_MAPS_FOLDER, "*", "*.gri")
-    return sorted({Path(path).parent.name for path in glob.glob(pattern)})
-
-
-def init_lgr_surface_providers(
-    webviz_settings: WebvizSettings,
-    ensembles: List[str],
-) -> Dict[str, Dict[str, EnsembleSurfaceProvider]]:
-    """One surface provider per LGR with maps, per ensemble"""
-    surface_provider_factory = EnsembleSurfaceProviderFactory.instance()
-    providers: Dict[str, Dict[str, EnsembleSurfaceProvider]] = {}
-    for ens in ensembles:
-        ens_path = webviz_settings.shared_settings["scratch_ensembles"][ens]
-        providers[ens] = {
-            lgr: surface_provider_factory.create_from_ensemble_surface_files(
-                ens_path,
-                rel_surface_folder=f"{LGR_MAPS_FOLDER}/{lgr}",
-            )
-            for lgr in find_lgr_map_folders(ens_path)
-        }
-        if providers[ens]:
-            LOGGER.info(f"LGR maps in ensemble {ens}: {', '.join(providers[ens])}")
-    return providers
+def has_lgr_maps(surface_providers: Dict[str, EnsembleSurfaceProvider]) -> bool:
+    """Whether any of the ensembles has maps of local grid refinements (LGRs)"""
+    return any(
+        is_lgr_map_name(name)
+        for provider in surface_providers.values()
+        for attribute in provider.attributes()
+        for name in provider.surface_names_for_attribute(attribute)
+    )
 
 
 def init_dates_per_ensemble(

@@ -44,10 +44,10 @@ from webviz_subsurface.plugins._co2_migration._utilities.generic import (
     deactivate_polygon_warnings,
 )
 from webviz_subsurface.plugins._co2_migration._utilities.initialization import (
+    has_lgr_maps,
     init_containment_data_providers,
     init_dates_per_ensemble,
     init_dictionary_of_content,
-    init_lgr_surface_providers,
     init_map_attribute_names,
     init_menu_options,
     init_polygon_provider_handlers,
@@ -169,12 +169,13 @@ class CO2Migration(WebvizPluginABC):
     All four settings are optional, and if not specified, the default values are used.
 
     Maps of local grid refinements (LGRs) are shown when ccs-scripts made them
-    (`lgr_settings` in the config of `grid3d_aggregate_map`). They are found, with no
-    configuration, in `share/results/maps/lgr/<LGR name>`. Each LGR map matching the
-    shown formation, property, date and realization(s) is drawn on top of the main map,
-    with the same color scale. ccs-scripts only makes LGR maps for the whole grid
-    (`all`), not per zone. "LGR maps" under "Display" in the map settings shows or hides
-    all LGR maps at once; it is hidden when there are no LGR maps.
+    (`grid3d_aggregate_map` does so by default). They are found, with no configuration,
+    next to the main maps, named `lgr-<LGR name>-<zone>--<property>--<date>.gri`, and
+    are not listed as zones. Each LGR map matching the shown zone, property, date and
+    realization(s) is drawn on top of the main map, with the same color scale.
+    ccs-scripts only makes LGR maps for the whole grid (`all`), not per zone.
+    "LGR maps" under "Display" in the map settings shows or hides all LGR maps at once;
+    it is hidden when there are no LGR maps.
     """
 
     class Ids(StrEnum):
@@ -220,10 +221,6 @@ class CO2Migration(WebvizPluginABC):
             self._threshold_ids = list(self._map_thresholds.standard_thresholds.keys())
             # Surfaces
             self._ensemble_surface_providers = init_surface_providers(
-                webviz_settings, ensembles
-            )
-            # Maps of local grid refinements (LGRs), drawn on top of the main map
-            self._lgr_surface_providers = init_lgr_surface_providers(
                 webviz_settings, ensembles
             )
             # Polygons
@@ -304,7 +301,7 @@ class CO2Migration(WebvizPluginABC):
                 self._well_pick_names,
                 self._menu_options,
                 self._content,
-                any(len(lgrs) > 0 for lgrs in self._lgr_surface_providers.values()),
+                has_lgr_maps(self._ensemble_surface_providers),
             ),
             self.Ids.MAIN_SETTINGS,
         )
@@ -608,7 +605,7 @@ class CO2Migration(WebvizPluginABC):
                 if surf_data is not None and len(lgr_switch) > 0:
                     lgr_surf_data = find_lgr_surface_data(
                         self._surface_server,
-                        self._lgr_surface_providers[ensemble],
+                        self._ensemble_surface_providers[ensemble],
                         surface_address,
                         surf_data,
                         transform,
@@ -787,7 +784,10 @@ class CO2Migration(WebvizPluginABC):
         )
         def make_unit_list(
             attribute: str,
-        ) -> Union[Tuple[List[Any], Co2MassScale], Tuple[List[Any], Co2VolumeScale],]:
+        ) -> Union[
+            Tuple[List[Any], Co2MassScale],
+            Tuple[List[Any], Co2VolumeScale],
+        ]:
             if attribute == GraphSource.CONTAINMENT_ACTUAL_VOLUME:
                 return list(Co2VolumeScale), Co2VolumeScale.BILLION_CUBIC_METERS
             return list(Co2MassScale), Co2MassScale.MTONS

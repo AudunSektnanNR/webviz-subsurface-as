@@ -1,3 +1,4 @@
+import dataclasses
 import logging
 import warnings
 from dataclasses import dataclass
@@ -49,6 +50,7 @@ from webviz_subsurface.plugins._co2_migration._utilities.generic import (
     MapGroup,
     MapType,
     MenuOptions,
+    lgr_map_names,
 )
 from webviz_subsurface.plugins._co2_migration._utilities.summary_graphs import (
     generate_summary_figure,
@@ -129,31 +131,27 @@ class SurfaceData:
 
 def find_lgr_surface_data(
     server: SurfaceImageServer,
-    lgr_providers: Dict[str, EnsembleSurfaceProvider],
+    provider: EnsembleSurfaceProvider,
     address: Union[SurfaceAddress, TruncatedSurfaceAddress],
     main_surface: SurfaceData,
     transform: SurfaceTransform,
 ) -> Dict[str, SurfaceData]:
     """
-    Surface data of the LGR maps matching the address of the main map, with the color
-    scale of the main map. LGRs without such a map are left out.
+    Surface data of the LGR maps for the zone of the main map (named
+    lgr-<LGR name>-<zone> by ccs-scripts), with the color scale of the main map
     """
     attribute = (
         address.basis_attribute
         if isinstance(address, TruncatedSurfaceAddress)
         else address.attribute
     )
+    names = lgr_map_names(provider.surface_names_for_attribute(attribute), address.name)
     lgr_surfaces: Dict[str, SurfaceData] = {}
-    for lgr, provider in lgr_providers.items():
-        if address.name not in provider.surface_names_for_attribute(attribute):
-            continue
-        dates = provider.surface_dates_for_attribute(attribute)
-        if address.datestr is not None and address.datestr not in (dates or []):
-            continue
+    for lgr, name in names.items():
         surface_data, _ = SurfaceData.from_server(
             server=server,
             provider=provider,
-            address=address,
+            address=dataclasses.replace(address, name=name),
             color_map_range=main_surface.color_map_range,
             color_map_name=main_surface.color_map_name,
             readable_name_=f"{main_surface.readable_name} ({lgr})",

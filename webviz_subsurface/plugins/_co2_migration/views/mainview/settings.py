@@ -27,6 +27,7 @@ from webviz_subsurface.plugins._co2_migration._utilities.generic import (
     MapThresholds,
     MapType,
     MenuOptions,
+    is_lgr_map_name,
     map_group_labels,
 )
 
@@ -271,7 +272,12 @@ class ViewSettings(SettingsGroupABC):
             surface_provider = self._ensemble_surface_providers[ensemble]
             # Map
             prop_name = property_origin(MapAttribute(prop), self._map_attribute_names)
-            surfaces = surface_provider.surface_names_for_attribute(prop_name)
+            # LGR maps are drawn on top of the main map, they are not zones
+            surfaces = [
+                name
+                for name in surface_provider.surface_names_for_attribute(prop_name)
+                if not is_lgr_map_name(name)
+            ]
             if len(surfaces) == 0:
                 warning = f"Surface not found for property: {prop}.\n"
                 warning += f"Expected name: <zone>--{prop_name}"

@@ -157,6 +157,27 @@ class PhasesScenario(Enum):
     THREE_PHASES = 1
 
 
+# ccs-scripts writes the maps of an LGR next to the main maps, named
+# lgr-<LGR name>-<zone>--<property>--<date>
+LGR_MAP_PREFIX = "lgr-"
+
+
+def is_lgr_map_name(surface_name: str) -> bool:
+    return surface_name.lower().startswith(LGR_MAP_PREFIX)
+
+
+def lgr_map_names(surface_names: List[str], zone: str) -> Dict[str, str]:
+    """LGR name -> name of the map of the LGR for the zone, among the surface names"""
+    suffix = f"-{zone}".lower()
+    found: Dict[str, str] = {}
+    for name in sorted(surface_names):
+        if is_lgr_map_name(name) and name.lower().endswith(suffix):
+            lgr = name[len(LGR_MAP_PREFIX) : len(name) - len(suffix)]
+            if lgr:
+                found[lgr] = name
+    return found
+
+
 class FilteredMapAttribute:
     def __init__(self, mapping: Dict):
         self.mapping = mapping
