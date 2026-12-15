@@ -24,10 +24,13 @@ from webviz_subsurface.plugins._co2_migration._utilities.ensemble_well_picks imp
     EnsembleWellPicks,
 )
 from webviz_subsurface.plugins._co2_migration._utilities.generic import (
+    DEPLETED_FIELD_GROUPS,
     BoundarySettings,
     FilteredMapAttribute,
     GraphSource,
     MapAttribute,
+    MapGroup,
+    MapGroupLabel,
     MapNamingConvention,
     MapType,
     MenuOptions,
@@ -87,8 +90,13 @@ def build_mapping(
     unique_attributes_list = list(unique_attributes)
     mapping = {}
     scenario = PhasesScenario.TWO_PHASES
-    # NBNB: Solution for Cirrus realizations, not yet clear for Eclipse
-    if any("mfs" in item for item in unique_attributes_list):
+    # ccs-scripts makes maps of the CO2 in the gas phase (YMF) for depleted fields
+    depleted_field_maps = {
+        MapNamingConvention[key].value
+        for key in MapNamingConvention.__members__
+        if MapGroup[key].value in DEPLETED_FIELD_GROUPS
+    }
+    if any(attr in depleted_field_maps for attr in unique_attributes_list):
         scenario = PhasesScenario.THREE_PHASES
     for attr in unique_attributes_list:
         matched_name = resolve_mapattribute_name(attr, scenario)
@@ -98,12 +106,10 @@ def build_mapping(
             g in attr for g in ["sgas", "amfg"]
         ):
             LOGGER.info(
-                f"Map '{attr}' is available, but since the scenario is not saline aquifer,"
-                f" neither SGAS nor AMFG are informative about presence of CO2."
-                f" If either of these properties is still of interest, they can be"
-                f" explicitly requested via 'map_attribute_names' in the config file"
+                f"Map '{attr}' is shown under '{MapGroupLabel.NOT_CO2}': in a "
+                "depleted field, neither SGAS nor AMFG are informative about the "
+                "presence of CO2."
             )
-            continue
         attribute_key = MapAttribute[matched_name].name
         mapping[attribute_key] = attr
     return mapping

@@ -24,10 +24,11 @@ from webviz_subsurface.plugins._co2_migration._utilities.generic import (
     LayoutStyle,
     MapAttribute,
     MapGroup,
+    MapGroupLabel,
     MapThresholds,
     MapType,
     MenuOptions,
-    map_group_labels,
+    map_group_label,
 )
 
 ROW = {"display": "flex", "flex-direction": "row"}
@@ -1281,26 +1282,29 @@ def _create_left_side_menu(
         "value": "",
         "disabled": True,
     }
+    groups = _map_groups(map_attribute_names)
     map_attribute_list = [
         {"label": MapAttribute[key.name].value, "value": MapAttribute[key.name].value}
         for key in map_attribute_names.filtered_values.keys()
-        if map_group_labels[MapGroup[key.name].value] == map_group
+        if map_group_label(MapGroup[key.name].value, groups) == map_group
     ]
     return [title] + map_attribute_list
+
+
+def _map_groups(map_attribute_names: FilteredMapAttribute) -> List[str]:
+    return [MapGroup[key.name].value for key in map_attribute_names.filtered_values]
 
 
 def _compile_property_options(
     map_attribute_names: FilteredMapAttribute,
 ) -> List[Dict[str, Any]]:
-    requested_map_groups = [
-        map_group_labels[MapGroup[key.name].value]
-        for key in map_attribute_names.filtered_values.keys()
-    ]
-    unique_requested_map_groups = list(set(requested_map_groups))
+    groups = _map_groups(map_attribute_names)
+    requested_map_groups = {map_group_label(group, groups) for group in groups}
     return [
         element
-        for group in unique_requested_map_groups
-        for element in _create_left_side_menu(group, map_attribute_names)
+        for label in MapGroupLabel
+        if label in requested_map_groups
+        for element in _create_left_side_menu(label, map_attribute_names)
     ]
 
 

@@ -5,7 +5,7 @@ from __future__ import (  # Change to import Self from typing if we update to Py
 import logging
 import warnings
 from enum import Enum
-from typing import Dict, List, Optional, TypedDict
+from typing import Collection, Dict, List, Optional, TypedDict
 
 from webviz_subsurface._utils.enum_shim import StrEnum
 
@@ -19,6 +19,8 @@ class MapAttribute(StrEnum):
     MIGRATION_TIME_XMFS = "Migration time (XMFS)"
     MIGRATION_TIME_YMFS = "Migration time (YMFS)"
     MIGRATION_TIME_XMF2 = "Migration time (XMF2)"
+    MIGRATION_TIME_YMF2 = "Migration time (YMF2)"
+    MIGRATION_TIME_AMF2 = "Migration time (AMF2)"
     MIGRATION_TIME_MASS = "Migration time (MASS)"
     MAX_SGAS = "Maximum SGAS"
     MAX_AMFG = "Maximum AMFG"
@@ -26,6 +28,8 @@ class MapAttribute(StrEnum):
     MAX_XMFS = "Maximum XMFS"
     MAX_YMFS = "Maximum YMFS"
     MAX_XMF2 = "Maximum XMF2"
+    MAX_YMF2 = "Maximum YMF2"
+    MAX_AMF2 = "Maximum AMF2"
     MAX_SGSTRAND = "Maximum SGSTRAND"
     MAX_SGTRH = "Maximum SGTRH"
     SGAS_PLUME = "Plume (SGAS)"
@@ -51,6 +55,8 @@ class MapGroup(StrEnum):
     MIGRATION_TIME_XMFS = "XMFS"
     MIGRATION_TIME_YMFS = "YMFS"
     MIGRATION_TIME_XMF2 = "XMF2"
+    MIGRATION_TIME_YMF2 = "YMF2"
+    MIGRATION_TIME_AMF2 = "AMF2"
     MIGRATION_TIME_MASS = "CO2 MASS"
     MAX_SGAS = "SGAS"
     MAX_AMFG = "AMFG"
@@ -58,6 +64,8 @@ class MapGroup(StrEnum):
     MAX_XMFS = "XMFS"
     MAX_YMFS = "YMFS"
     MAX_XMF2 = "XMF2"
+    MAX_YMF2 = "YMF2"
+    MAX_AMF2 = "AMF2"
     MAX_SGSTRAND = "SGSTRAND"
     MAX_SGTRH = "SGTRH"
     SGAS_PLUME = "SGAS"
@@ -76,17 +84,49 @@ class MapGroup(StrEnum):
     TRAPPED_GAS_3PHASES = "CO2 MASS"
 
 
+class MapGroupLabel(StrEnum):
+    """Headings of the property menu, in the order they are shown"""
+
+    GAS = "CO2 in gas phase"
+    WATER = "CO2 dissolved in water"
+    OIL = "CO2 dissolved in oil"
+    TRAPPED_GAS = "Trapped gas phase"
+    MASS = "CO2 mass"
+    NOT_CO2 = "Not CO2-specific"
+
+
 map_group_labels = {
-    "SGAS": "Gas phase",
-    "AMFG": "Dissolved in water phase",
-    "AMFS": "Dissolved in water phase",
-    "XMFS": "Dissolved in oil phase",
-    "YMFS": "Dissolved in gas phase",
-    "XMF2": "Dissolved in water phase",
-    "SGSTRAND": "Trapped gas phase",
-    "SGTRH": "Trapped gas phase",
-    "CO2 MASS": "CO2 mass",
+    "SGAS": MapGroupLabel.GAS,
+    "AMFG": MapGroupLabel.WATER,
+    "AMFS": MapGroupLabel.WATER,
+    "AMF2": MapGroupLabel.WATER,
+    "XMFS": MapGroupLabel.OIL,
+    "YMFS": MapGroupLabel.GAS,
+    "YMF2": MapGroupLabel.GAS,
+    "XMF2": MapGroupLabel.WATER,
+    "SGSTRAND": MapGroupLabel.TRAPPED_GAS,
+    "SGTRH": MapGroupLabel.TRAPPED_GAS,
+    "CO2 MASS": MapGroupLabel.MASS,
 }
+
+# Maps of these properties are only made by ccs-scripts for depleted fields
+DEPLETED_FIELD_GROUPS = ("YMFS", "AMFS", "XMFS", "YMF2")
+
+
+def map_group_label(group: str, groups: Collection[str]) -> MapGroupLabel:
+    """
+    Heading of a map group in the property menu, given all the map groups. ccs-scripts
+    makes maps of all the CO2 proxies of a case, so the set of maps tells what a
+    property is: with maps of the CO2 in the gas phase (YMF), the case is a depleted
+    field, where SGAS (and AMFG in Cirrus) is not CO2. XMF2 is the CO2 in the oil
+    phase when there are AMF2 maps, and in the water phase when there are not.
+    """
+    depleted = any(g in DEPLETED_FIELD_GROUPS for g in groups)
+    if group in ("SGAS", "AMFG") and depleted:
+        return MapGroupLabel.NOT_CO2
+    if group == "XMF2" and "AMF2" in groups:
+        return MapGroupLabel.OIL
+    return map_group_labels[group]
 
 
 class MapType(StrEnum):
@@ -96,6 +136,8 @@ class MapType(StrEnum):
     MIGRATION_TIME_YMFS = "MIGRATION_TIME"
     MIGRATION_TIME_XMFS = "MIGRATION_TIME"
     MIGRATION_TIME_XMF2 = "MIGRATION_TIME"
+    MIGRATION_TIME_YMF2 = "MIGRATION_TIME"
+    MIGRATION_TIME_AMF2 = "MIGRATION_TIME"
     MIGRATION_TIME_MASS = "MIGRATION_TIME"
     MAX_SGAS = "MAX"
     MAX_AMFG = "MAX"
@@ -103,6 +145,8 @@ class MapType(StrEnum):
     MAX_XMFS = "MAX"
     MAX_YMFS = "MAX"
     MAX_XMF2 = "MAX"
+    MAX_YMF2 = "MAX"
+    MAX_AMF2 = "MAX"
     MAX_SGSTRAND = "MAX"
     MAX_SGTRH = "MAX"
     SGAS_PLUME = "PLUME"
@@ -128,6 +172,8 @@ class MapNamingConvention(StrEnum):
     MIGRATION_TIME_XMFS = "migrationtime_xmfs"
     MIGRATION_TIME_YMFS = "migrationtime_ymfs"
     MIGRATION_TIME_XMF2 = "migrationtime_xmf2"
+    MIGRATION_TIME_YMF2 = "migrationtime_ymf2"
+    MIGRATION_TIME_AMF2 = "migrationtime_amf2"
     MIGRATION_TIME_MASS = "migrationtime_co2_mass_total"
     MAX_SGAS = "max_sgas"
     MAX_AMFG = "max_amfg"
@@ -135,6 +181,8 @@ class MapNamingConvention(StrEnum):
     MAX_XMFS = "max_xmfs"
     MAX_YMFS = "max_ymfs"
     MAX_XMF2 = "max_xmf2"
+    MAX_YMF2 = "max_ymf2"
+    MAX_AMF2 = "max_amf2"
     MAX_SGSTRAND = "max_sgstrand"
     MAX_SGTRH = "max_sgtrh"
     MASS = "co2_mass_total"
@@ -276,6 +324,15 @@ class MenuOptions(TypedDict):
     dates: List[str]
 
 
+DISSOLVED_CO2_MAX_ATTRIBUTES = (
+    MapAttribute.MAX_AMFG,
+    MapAttribute.MAX_AMFS,
+    MapAttribute.MAX_AMF2,
+    MapAttribute.MAX_XMF2,
+    MapAttribute.MAX_XMFS,
+)
+
+
 class MapThresholds:
     def __init__(self, mapping: FilteredMapAttribute):
         self.standard_thresholds = {
@@ -284,8 +341,10 @@ class MapThresholds:
             if MapType[MapAttribute[key.name].name].value
             not in ["PLUME", "MIGRATION_TIME"]
         }
-        if MapAttribute.MAX_AMFG in self.standard_thresholds.keys():
-            self.standard_thresholds[MapAttribute.MAX_AMFG] = 0.0005
+        # Same as the default lower threshold of ccs-scripts for dissolved CO2
+        for attribute in DISSOLVED_CO2_MAX_ATTRIBUTES:
+            if attribute in self.standard_thresholds:
+                self.standard_thresholds[attribute] = 0.0005
 
 
 class BoundarySettings(TypedDict):
